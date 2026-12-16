@@ -1,5 +1,5 @@
 // ============================================================================
-// AJH StrokeSim — Application Logic & Interactive Engines
+// AJH StrokeSim — Minimal, Single-Focus Interactive App Engine
 // ============================================================================
 
 (function () {
@@ -28,12 +28,18 @@
   function updateGlobalProgressUI() {
     const total = SCENARIOS.codeStrokeCases.length;
     const done = Object.keys(progress.completedCases || {}).length;
-    document.getElementById("globalProgressText").textContent = `${done} / ${total} Cases Mastered`;
+    document.getElementById("globalProgressText").textContent = `${done} / ${total}`;
   }
 
-  // --------------------------------------------------------------------------
-  // TAB NAVIGATION
-  // --------------------------------------------------------------------------
+  // Hotlines toggle drawer
+  const btnHotlines = document.getElementById("btnToggleHotlines");
+  const hotlineDrawer = document.getElementById("hotlineDrawer");
+  btnHotlines.addEventListener("click", () => {
+    const isHidden = hotlineDrawer.classList.toggle("hidden");
+    btnHotlines.setAttribute("aria-expanded", String(!isHidden));
+  });
+
+  // Main Tabs
   document.querySelectorAll(".nav-tab").forEach((btn) => {
     btn.addEventListener("click", () => {
       const tab = btn.dataset.tab;
@@ -48,7 +54,7 @@
   });
 
   // --------------------------------------------------------------------------
-  // MODULE 1: CODE STROKE SIMULATIONS
+  // MODULE 1: CODE STROKE SIMULATIONS (NO PERSISTENT VITALS, NO ROLE CLUTTER)
   // --------------------------------------------------------------------------
   let activeCase = null;
   let activeStepIdx = 0;
@@ -57,16 +63,19 @@
   let stepAnswered = false;
 
   const caseGrid = document.getElementById("caseGrid");
-  const roleFilterSelect = document.getElementById("roleFilterSelect");
   const simHub = document.getElementById("sim-hub");
   const simRunner = document.getElementById("sim-runner");
-  const simPatientCard = document.getElementById("simPatientCard");
   const simStage = document.getElementById("simStage");
   const simClockDisplay = document.getElementById("simClockDisplay");
-  const simMilestones = document.getElementById("simMilestones");
+  const simChartDrawer = document.getElementById("simChartDrawer");
+  const btnToggleChart = document.getElementById("btnToggleChart");
+
+  btnToggleChart.addEventListener("click", () => {
+    const isHidden = simChartDrawer.classList.toggle("hidden");
+    btnToggleChart.setAttribute("aria-expanded", String(!isHidden));
+  });
 
   function renderCaseGrid() {
-    const selectedRole = roleFilterSelect.value;
     caseGrid.innerHTML = "";
     SCENARIOS.codeStrokeCases.forEach((c) => {
       const isDone = !!progress.completedCases[c.id];
@@ -81,31 +90,20 @@
         <div>
           <div class="case-meta">
             <span class="badge ${badgeClass}">${c.difficulty}</span>
-            ${isDone ? `<span class="badge badge-done">✓ Mastered (${progress.completedCases[c.id].score}%)</span>` : ""}
+            ${isDone ? `<span class="badge badge-done">✓ ${progress.completedCases[c.id].score}%</span>` : ""}
           </div>
-          <h3 style="margin:10px 0 6px;">${c.title}</h3>
-          <p class="muted small">${c.patient.name} • ${c.patient.unit}</p>
-          <p class="muted small" style="margin-top:6px;">${c.patient.exam}</p>
+          <h3>${c.blindTitle}</h3>
+          <p class="muted small">${c.blindMeta}</p>
         </div>
-        <div style="display:flex;flex-direction:column;gap:10px;">
-          <div class="target-line">⏱ ${c.targetSummary}</div>
-          <div class="role-tags">
-            ${c.roles.map(r => `<span class="role-chip${selectedRole === r ? " highlight" : ""}">${r}</span>`).join("")}
-          </div>
-          <button class="btn btn-primary" data-start-case="${c.id}">
-            ${isDone ? "Replay Simulation" : "Start Code Stroke Sim"} →
-          </button>
-        </div>
+        <button class="btn btn-primary small-btn" style="align-self:flex-start;">
+          ${isDone ? "Replay" : "Start"} →
+        </button>
       `;
+      card.addEventListener("click", () => startCase(c.id));
       caseGrid.appendChild(card);
-    });
-
-    caseGrid.querySelectorAll("[data-start-case]").forEach((btn) => {
-      btn.addEventListener("click", () => startCase(btn.dataset.startCase));
     });
   }
 
-  roleFilterSelect.addEventListener("change", renderCaseGrid);
   document.getElementById("btnBackToCases").addEventListener("click", () => {
     simRunner.classList.add("hidden");
     simHub.classList.remove("hidden");
@@ -120,49 +118,29 @@
     stepScore = 0;
     stepAnswered = false;
 
+    // Populate on-demand chart drawer (stays hidden unless tapped)
+    const p = activeCase.patient;
+    simChartDrawer.classList.add("hidden");
+    btnToggleChart.setAttribute("aria-expanded", "false");
+    simChartDrawer.innerHTML = `
+      <div style="font-weight:700;margin-bottom:6px;">${p.name} • ${p.unit} • ${p.weightKg} kg • LKW: ${p.lkw}</div>
+      <div class="tag-row">
+        <span class="tag-chip">BP ${p.bp}</span>
+        <span class="tag-chip">HR ${p.hr}</span>
+        <span class="tag-chip">SpO2 ${p.spo2}</span>
+        <span class="tag-chip">Glc ${p.glucose}</span>
+      </div>
+      <div class="small muted">${p.exam}</div>
+      <div class="small muted" style="margin-top:4px;">${p.details}</div>
+    `;
+
     simHub.classList.add("hidden");
     simRunner.classList.remove("hidden");
-    renderPatientCard();
     renderSimStep();
   }
 
-  function renderPatientCard() {
-    const p = activeCase.patient;
-    simPatientCard.innerHTML = `
-      <span class="badge badge-core" style="margin-bottom:8px;">Inpatient Chart</span>
-      <h3>${p.name}</h3>
-      <p class="muted small">${p.unit} • Weight: <strong>${p.weightKg} kg</strong></p>
-      <div class="vitals-grid">
-        <div class="vital-item"><div class="vital-label">BP</div><div class="vital-val">${p.vitals.bp}</div></div>
-        <div class="vital-item"><div class="vital-label">HR / RR</div><div class="vital-val">${p.vitals.hr} / ${p.vitals.rr}</div></div>
-        <div class="vital-item"><div class="vital-label">SpO2</div><div class="vital-val">${p.vitals.spo2}</div></div>
-        <div class="vital-item"><div class="vital-label">POC Glucose</div><div class="vital-val">${p.vitals.glucose}</div></div>
-      </div>
-      <div class="chart-row"><strong>Last Known Well (LKW)</strong>${p.lkw}</div>
-      <div class="chart-row"><strong>Exam Findings</strong>${p.exam}</div>
-      <div class="chart-row"><strong>PMH</strong>${p.pmh}</div>
-      <div class="chart-row"><strong>Active Meds</strong>${p.meds}</div>
-    `;
-  }
-
-  function updateClockUI() {
-    simClockDisplay.textContent = `${String(elapsedMin).padStart(2, "0")} min`;
-    const milestones = [
-      { label: "MD ≤10m", limit: 10 },
-      { label: "CT ≤25m", limit: 25 },
-      { label: "Ideal TNK ≤45m", limit: 45 },
-      { label: "TNK ≤60m", limit: 60 }
-    ];
-    simMilestones.innerHTML = milestones
-      .map((m) => {
-        const cls = elapsedMin <= m.limit ? "met" : "missed";
-        return `<span class="m-chip ${cls}">${m.label}</span>`;
-      })
-      .join("");
-  }
-
   function renderSimStep() {
-    updateClockUI();
+    simClockDisplay.textContent = `⏱ ${String(elapsedMin).padStart(2, "0")} min`;
     if (activeStepIdx >= activeCase.steps.length) {
       renderSimDebrief();
       return;
@@ -172,19 +150,19 @@
     stepAnswered = false;
     simStage.innerHTML = `
       <div class="step-header">
-        <span class="badge badge-core">Step ${activeStepIdx + 1} of ${activeCase.steps.length} • ${step.roleTag}</span>
-        <span class="muted small">Milestone: <strong>${step.milestone}</strong></span>
+        <span class="badge badge-core">Step ${activeStepIdx + 1} / ${activeCase.steps.length}</span>
+        <span class="muted small">${step.milestone}</span>
       </div>
       <div class="step-prompt">${step.prompt}</div>
-      <div class="option-list" id="simOptionList">
+      <div class="option-list">
         ${step.options.map((opt, idx) => `
           <button class="option-btn" data-opt-idx="${idx}">${opt.text}</button>
         `).join("")}
       </div>
       <div id="simFeedback" class="feedback-box hidden"></div>
-      <div style="margin-top:16px; display:flex; justify-content:flex-end;">
+      <div style="margin-top:14px;display:flex;justify-content:flex-end;">
         <button class="btn btn-primary hidden" id="btnNextSimStep">
-          ${activeStepIdx === activeCase.steps.length - 1 ? "View Debrief Scorecard →" : "Continue to Next Step →"}
+          ${activeStepIdx === activeCase.steps.length - 1 ? "Finish →" : "Next →"}
         </button>
       </div>
     `;
@@ -206,10 +184,9 @@
 
     elapsedMin += step.timeDelta + (chosen.timePenalty || 0);
     if (chosen.correct) stepScore++;
-    updateClockUI();
+    simClockDisplay.textContent = `⏱ ${String(elapsedMin).padStart(2, "0")} min`;
 
-    const btns = simStage.querySelectorAll(".option-btn");
-    btns.forEach((b, i) => {
+    simStage.querySelectorAll(".option-btn").forEach((b, i) => {
       b.disabled = true;
       if (step.options[i].correct) b.classList.add("correct");
       else if (i === idx) b.classList.add("wrong");
@@ -217,10 +194,7 @@
 
     const fb = document.getElementById("simFeedback");
     fb.className = `feedback-box ${chosen.correct ? "ok" : "err"}`;
-    fb.innerHTML = `
-      <strong>${chosen.correct ? "✓ Correct AJH Protocol!" : "✕ Protocol Deviation"}${chosen.timePenalty ? ` (+${chosen.timePenalty} min delay penalty)` : ""}</strong><br/>
-      ${chosen.feedback}
-    `;
+    fb.innerHTML = `<strong>${chosen.correct ? "✓ Correct" : "✕ Deviation"}${chosen.timePenalty ? ` (+${chosen.timePenalty}m)` : ""}:</strong> ${chosen.feedback}`;
     fb.classList.remove("hidden");
     document.getElementById("btnNextSimStep").classList.remove("hidden");
   }
@@ -231,17 +205,12 @@
     saveProgress();
 
     simStage.innerHTML = `
-      <span class="badge ${pct === 100 ? "badge-done" : "badge-intermediate"}">Simulation Complete</span>
-      <h2 style="margin:10px 0 6px;">${activeCase.title}</h2>
-      <p class="muted">Clinical Decision Accuracy: <strong>${stepScore} / ${activeCase.steps.length} (${pct}%)</strong> • Total Simulated Clock: <strong>${elapsedMin} min</strong></p>
-      <div class="feedback-box ${pct === 100 ? "ok" : "info"}" style="margin:16px 0;">
-        ${pct === 100
-          ? "Outstanding work! Every decision matched Anna Jaques Hospital's exact Stroke Program protocol without avoidable delays."
-          : "Good practice! Review any missed steps and replay to lock in 100% protocol mastery."}
-      </div>
+      <span class="badge ${pct === 100 ? "badge-done" : "badge-intermediate"}">Complete</span>
+      <h2 style="margin:8px 0 4px;">${activeCase.title}</h2>
+      <p class="muted" style="margin-bottom:16px;">Score: <strong>${stepScore}/${activeCase.steps.length} (${pct}%)</strong> • Clock: <strong>${elapsedMin} min</strong></p>
       <div class="btn-row">
-        <button class="btn btn-primary" id="btnReplayCase">↺ Replay This Case</button>
-        <button class="btn btn-ghost" id="btnReturnHub">← Back to All Cases</button>
+        <button class="btn btn-primary" id="btnReplayCase">↺ Replay</button>
+        <button class="btn btn-ghost" id="btnReturnHub">← All Cases</button>
       </div>
     `;
 
@@ -254,8 +223,16 @@
   }
 
   // --------------------------------------------------------------------------
-  // MODULE 2: TNK MIX & DOSE LAB
+  // MODULE 2: TNK MIX & DOSE LAB (SUB-TABS: 1 FOCUS AT A TIME)
   // --------------------------------------------------------------------------
+  document.querySelectorAll("[data-tnk-sub]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const target = btn.dataset.tnkSub;
+      document.querySelectorAll("[data-tnk-sub]").forEach((b) => b.classList.toggle("active", b === btn));
+      document.querySelectorAll(".tnk-sub-panel").forEach((p) => p.classList.toggle("hidden", p.id !== `tnk-sub-${target}`));
+    });
+  });
+
   let tnkWeightKg = 80;
 
   function generateTnkPatient() {
@@ -263,9 +240,8 @@
     tnkWeightKg = weights[Math.floor(Math.random() * weights.length)];
     const lbs = Math.round(tnkWeightKg * 2.20462);
     document.getElementById("tnkPatientBox").innerHTML = `
-      <div style="font-size:0.8rem;color:var(--text-muted);text-transform:uppercase;">Active TNK Order Challenge</div>
-      <div style="font-size:1.25rem;font-weight:800;margin:4px 0;">Actual Patient Weight: <span style="color:var(--primary);">${tnkWeightKg} kg</span> <span class="muted small">(${lbs} lbs)</span></div>
-      <div class="muted small">Reconstituted TNK concentration: <strong>5 mg/mL</strong> (25 mg vial + 5.2 mL Sterile Water). Calculate the ordered dose (mg) and volume to withdraw (mL).</div>
+      <div style="font-size:1.25rem;font-weight:800;">Weight: <span style="color:var(--primary);">${tnkWeightKg} kg</span> <span class="muted small">(${lbs} lbs)</span></div>
+      <div class="muted small">Concentration: 5 mg/mL (25 mg + 5.2 mL SW)</div>
     `;
     document.getElementById("tnkMgInput").value = "";
     document.getElementById("tnkMlInput").value = "";
@@ -277,7 +253,7 @@
   document.getElementById("btnShowTnkHint").addEventListener("click", () => {
     const fb = document.getElementById("tnkDoseFeedback");
     fb.className = "feedback-box info";
-    fb.innerHTML = `<strong>AJH TNK Formula:</strong> Dose = <strong>0.25 mg/kg</strong> (MAX <strong>25 mg</strong> for patients ≥ 100 kg). Volume = Dose (mg) ÷ <strong>5 mg/mL</strong> (MAX <strong>5.0 mL</strong>).`;
+    fb.innerHTML = `<strong>0.25 mg/kg</strong> (Max <strong>25 mg</strong>) • Volume = mg ÷ <strong>5 mg/mL</strong> (Max <strong>5 mL</strong>)`;
     fb.classList.remove("hidden");
   });
 
@@ -290,40 +266,32 @@
 
     if (isNaN(userMg) || isNaN(userMl)) {
       fb.className = "feedback-box err";
-      fb.textContent = "Please enter both the ordered dose (mg) and volume to withdraw (mL).";
+      fb.textContent = "Enter both mg and mL.";
       fb.classList.remove("hidden");
       return;
     }
 
-    const mgOk = Math.abs(userMg - expectedMg) <= 0.15;
-    const mlOk = Math.abs(userMl - expectedMl) <= 0.05;
-
-    if (mgOk && mlOk) {
-      fb.className = "feedback-box ok";
-      fb.innerHTML = `<strong>✓ Exact Match!</strong> For ${tnkWeightKg} kg: 0.25 mg/kg = <strong>${expectedMg} mg</strong> ${tnkWeightKg >= 100 ? "(capped at 25 mg MAX!)" : ""} → withdraw <strong>${expectedMl} mL</strong> using the 5 mL syringe.`;
-    } else {
-      fb.className = "feedback-box err";
-      fb.innerHTML = `<strong>✕ Check your math:</strong> For ${tnkWeightKg} kg, 0.25 mg/kg = <strong>${expectedMg} mg</strong> ${tnkWeightKg >= 100 ? "(MAX dose is 25 mg for ≥100 kg!)" : ""}. At 5 mg/mL, withdraw <strong>${expectedMl} mL</strong>.`;
-    }
+    const ok = Math.abs(userMg - expectedMg) <= 0.15 && Math.abs(userMl - expectedMl) <= 0.05;
+    fb.className = `feedback-box ${ok ? "ok" : "err"}`;
+    fb.innerHTML = ok
+      ? `<strong>✓ Exact!</strong> ${expectedMg} mg (${expectedMl} mL)${tnkWeightKg >= 100 ? " — capped at 25 mg max!" : ""}`
+      : `<strong>✕ Expected:</strong> ${expectedMg} mg → <strong>${expectedMl} mL</strong>`;
     fb.classList.remove("hidden");
   });
 
-  // TNK Sequencer
   const TNK_TRUE_STEPS = [
-    "Using 10 mL syringe, withdraw 5.2 mL supplied Sterile Water",
-    "Inject 5.2 mL Sterile Water into the TNK 25 mg vial",
-    "Gently swirl until dissolved and bubbles dissipate (DO NOT SHAKE)",
-    "Using 5 mL syringe, withdraw ordered dose (0.25 mg/kg, max 25 mg / 5 mL)",
-    "Flush patent IV with 10 mL 0.9% NS",
+    "10 mL syringe: withdraw 5.2 mL Sterile Water",
+    "Inject 5.2 mL Sterile Water into 25 mg TNK vial",
+    "Gently swirl until dissolved (DO NOT SHAKE)",
+    "5 mL syringe: withdraw ordered dose (max 25 mg / 5 mL)",
+    "Flush IV with 10 mL 0.9% NS",
     "Administer IV TNK bolus over 5 seconds",
     "Flush IV with 10 mL 0.9% NS"
   ];
-
   const TNK_TRAPS = [
-    { text: "Shake vial vigorously for 30 seconds to dissolve powder quickly", why: "NEVER SHAKE TNK! Gently swirl until dissolved and bubbles dissipate." },
-    { text: "Infuse TNK over 60 minutes via smart IV pump", why: "That's alteplase! TNK is a single IV bolus administered over 5 seconds." }
+    { text: "Shake vial vigorously to dissolve fast", why: "NEVER SHAKE TNK! Gently swirl only." },
+    { text: "Infuse over 60 minutes via IV pump", why: "TNK is a single 5-second IV bolus." }
   ];
-
   let tnkSeqIdx = 0;
 
   function renderTnkSequencer() {
@@ -337,17 +305,19 @@
       .join("");
 
     if (tnkSeqIdx >= TNK_TRUE_STEPS.length) {
-      progressEl.textContent = "✓ Complete — All 7 AJH Steps Verified!";
+      progressEl.textContent = "✓ All 7 Steps Complete";
       choicesEl.innerHTML = "";
       fb.className = "feedback-box ok";
-      fb.innerHTML = "<strong>✓ Reconstitution & Administration Mastered!</strong> Reconstituted concentration is 5 mg/mL; bolus over 5 seconds with 10 mL NS flush before and after.";
+      fb.innerHTML = "<strong>✓ Mastered!</strong> 5 mg/mL • 5-sec bolus • 10 mL NS flush before & after.";
       fb.classList.remove("hidden");
       return;
     }
 
-    progressEl.textContent = `Select Step ${tnkSeqIdx + 1} of ${TNK_TRUE_STEPS.length}:`;
-    const remaining = TNK_TRUE_STEPS.slice(tnkSeqIdx).map((text) => ({ text, trap: null }));
-    const pool = [...remaining, ...TNK_TRAPS].sort(() => Math.random() - 0.5);
+    progressEl.textContent = `Step ${tnkSeqIdx + 1} of ${TNK_TRUE_STEPS.length}`;
+    const pool = [
+      ...TNK_TRUE_STEPS.slice(tnkSeqIdx).map((text) => ({ text, trap: null })),
+      ...TNK_TRAPS
+    ].sort(() => Math.random() - 0.5);
 
     choicesEl.innerHTML = "";
     pool.forEach((item) => {
@@ -357,7 +327,7 @@
       btn.addEventListener("click", () => {
         if (item.trap) {
           fb.className = "feedback-box err";
-          fb.innerHTML = `<strong>✕ Safety Trap!</strong> ${item.trap}`;
+          fb.innerHTML = `<strong>✕ Trap:</strong> ${item.trap}`;
           fb.classList.remove("hidden");
         } else if (item.text === TNK_TRUE_STEPS[tnkSeqIdx]) {
           tnkSeqIdx++;
@@ -365,7 +335,7 @@
           renderTnkSequencer();
         } else {
           fb.className = "feedback-box err";
-          fb.innerHTML = `<strong>✕ Out of Order:</strong> That is a real step, but it doesn't come at Step ${tnkSeqIdx + 1}. Think through the exact sequence from sterile water → vial → swirl → draw dose → flush → 5s bolus → flush.`;
+          fb.innerHTML = `<strong>✕ Out of order</strong> for Step ${tnkSeqIdx + 1}.`;
           fb.classList.remove("hidden");
         }
       });
@@ -382,63 +352,53 @@
   function renderTnkSafetyCards() {
     const t = DATA.tnkProtocol;
     document.getElementById("tnkSafetyCards").innerHTML = `
-      <div class="safety-mini-card">
-        <h4>Prior to TNK Administration</h4>
-        <ul>${t.priorChecklist.map((x) => `<li>${x}</li>`).join("")}</ul>
-      </div>
-      <div class="safety-mini-card">
-        <h4>Post-TNK VS &amp; Neuro Schedule</h4>
-        <ul>${t.postMonitoring.map((x) => `<li>${x}</li>`).join("")}</ul>
-      </div>
-      <div class="safety-mini-card">
-        <h4 style="color:#fca5a5;">★ Notify MD Immediately If:</h4>
-        <ul>${t.notifyMdImmediately.map((x) => `<li>${x}</li>`).join("")}</ul>
-      </div>
+      <details class="ref-acc" open>
+        <summary>★ Notify MD Immediately</summary>
+        <div class="ref-body"><ul>${t.notifyMdImmediately.map((x) => `<li>${x}</li>`).join("")}</ul></div>
+      </details>
+      <details class="ref-acc">
+        <summary>Pre-TNK Checklist</summary>
+        <div class="ref-body"><ul>${t.priorChecklist.map((x) => `<li>${x}</li>`).join("")}</ul></div>
+      </details>
+      <details class="ref-acc">
+        <summary>Post-TNK VS &amp; Neuro Schedule</summary>
+        <div class="ref-body"><ul>${t.postMonitoring.map((x) => `<li>${x}</li>`).join("")}</ul></div>
+      </details>
     `;
   }
 
   // --------------------------------------------------------------------------
-  // MODULE 3: BIDMC TELESTROKE DRILL
+  // MODULE 3: TELESTROKE FLASHCARDS
   // --------------------------------------------------------------------------
   const TS_CHOICES = [
-    { key: "en_route", label: "Activate Telestroke EN ROUTE to CT" },
-    { key: "in_ct", label: "Activate Telestroke IN THE CT SCANNER" },
-    { key: "wait_cta", label: "Wait for CTA to be performed first" },
-    { key: "activate_now", label: "Activate Telestroke NOW (LVO on CTA)" },
-    { key: "transfer_bleed", label: "Contact BIDMC Transfer Center (Bleed)" },
-    { key: "no_telestroke", label: "Telestroke NOT Required (Routine Neuro)" }
+    { key: "en_route", label: "Activate EN ROUTE to CT" },
+    { key: "in_ct", label: "Activate IN CT SCANNER" },
+    { key: "wait_cta", label: "Wait for CTA first" },
+    { key: "activate_now", label: "Activate NOW (LVO on CTA)" },
+    { key: "transfer_bleed", label: "Call Transfer Center (Bleed)" },
+    { key: "no_telestroke", label: "No Telestroke (Routine Neuro)" }
   ];
 
-  let tsQueue = [];
-  let tsIdx = 0;
-  let tsCorrect = 0;
-  let tsAttempts = 0;
-  let tsStreak = 0;
+  let tsQueue = [], tsIdx = 0, tsCorrect = 0, tsAttempts = 0, tsStreak = 0;
 
   function initTsDrill() {
     tsQueue = [...SCENARIOS.telestrokeDrills].sort(() => Math.random() - 0.5);
-    tsIdx = 0;
-    tsCorrect = 0;
-    tsAttempts = 0;
-    tsStreak = 0;
+    tsIdx = 0; tsCorrect = 0; tsAttempts = 0; tsStreak = 0;
     updateTsStats();
     renderTsCard();
   }
 
   function updateTsStats() {
-    document.getElementById("tsScorePill").textContent = `Score: ${tsCorrect} / ${tsAttempts}`;
-    document.getElementById("tsStreakPill").textContent = `Streak: ${tsStreak} 🔥`;
+    document.getElementById("tsScorePill").textContent = `${tsCorrect} / ${tsAttempts}`;
+    document.getElementById("tsStreakPill").textContent = `${tsStreak} 🔥`;
   }
 
   function renderTsCard() {
     const card = document.getElementById("tsDrillCard");
     if (tsIdx >= tsQueue.length) {
-      const pct = Math.round((tsCorrect / tsQueue.length) * 100);
       card.innerHTML = `
-        <span class="badge badge-done">Drill Complete</span>
-        <h3 style="margin:10px 0;">You scored ${tsCorrect} / ${tsQueue.length} (${pct}%)</h3>
-        <p class="muted" style="margin-bottom:16px;">Great practice on the BIDMC Telestroke Activation Flowchart, 7 Absolute Contraindications, and Disabling vs Non-Disabling symptoms.</p>
-        <button class="btn btn-primary" id="btnTsAgain">Shuffle &amp; Run Again</button>
+        <h3 style="margin-bottom:8px;">Done! ${tsCorrect} / ${tsQueue.length} (${Math.round((tsCorrect / tsQueue.length) * 100)}%)</h3>
+        <button class="btn btn-primary" id="btnTsAgain">Shuffle &amp; Replay</button>
       `;
       document.getElementById("btnTsAgain").addEventListener("click", initTsDrill);
       return;
@@ -446,17 +406,16 @@
 
     const item = tsQueue[tsIdx];
     card.innerHTML = `
-      <div class="step-header">
-        <span class="badge badge-core">Scenario ${tsIdx + 1} of ${tsQueue.length}</span>
-        <span class="muted small">BIDMC Telestroke Flowchart Decision</span>
+      <div class="tag-row">
+        ${item.tags.map((t) => `<span class="tag-chip">${t}</span>`).join("")}
       </div>
-      <div class="drill-vignette">${item.vignette}</div>
-      <div class="drill-actions" id="tsBtnGroup">
+      <div class="step-prompt">${item.vignette}</div>
+      <div class="drill-actions">
         ${TS_CHOICES.map((c) => `<button class="option-btn" data-ts-key="${c.key}">${c.label}</button>`).join("")}
       </div>
       <div id="tsFeedback" class="feedback-box hidden"></div>
       <div style="margin-top:14px;display:flex;justify-content:flex-end;">
-        <button class="btn btn-primary hidden" id="btnTsNext">Next Scenario →</button>
+        <button class="btn btn-primary hidden" id="btnTsNext">Next →</button>
       </div>
     `;
 
@@ -466,13 +425,8 @@
         if (answered) return;
         answered = true;
         tsAttempts++;
-        const isRight = btn.dataset.tsKey === item.correct;
-        if (isRight) {
-          tsCorrect++;
-          tsStreak++;
-        } else {
-          tsStreak = 0;
-        }
+        const ok = btn.dataset.tsKey === item.correct;
+        if (ok) { tsCorrect++; tsStreak++; } else { tsStreak = 0; }
         updateTsStats();
 
         card.querySelectorAll("[data-ts-key]").forEach((b) => {
@@ -482,67 +436,79 @@
         });
 
         const fb = document.getElementById("tsFeedback");
-        fb.className = `feedback-box ${isRight ? "ok" : "err"}`;
-        fb.innerHTML = `<strong>${isRight ? "✓ Correct!" : "✕ Review Flowchart Branch:"}</strong> ${item.explanation}`;
+        fb.className = `feedback-box ${ok ? "ok" : "err"}`;
+        fb.innerHTML = `<strong>${ok ? "✓" : "✕"}</strong> ${item.explanation}`;
         fb.classList.remove("hidden");
         document.getElementById("btnTsNext").classList.remove("hidden");
       });
     });
 
-    document.getElementById("btnTsNext").addEventListener("click", () => {
-      tsIdx++;
-      renderTsCard();
-    });
+    document.getElementById("btnTsNext").addEventListener("click", () => { tsIdx++; renderTsCard(); });
   }
 
   document.getElementById("btnResetTsDrill").addEventListener("click", initTsDrill);
 
   // --------------------------------------------------------------------------
-  // MODULE 4: YALE SWALLOW PROTOCOL
+  // MODULE 4: YALE SWALLOW (SINGLE-CARD FLASHCARDS)
   // --------------------------------------------------------------------------
-  function renderYaleCases() {
-    const grid = document.getElementById("yaleGrid");
-    grid.innerHTML = "";
-    SCENARIOS.yaleSwallowCases.forEach((yc) => {
-      const card = document.createElement("div");
-      card.className = "case-card";
-      card.innerHTML = `
-        <div>
-          <span class="badge badge-core" style="margin-bottom:8px;">Yale Swallow Case</span>
-          <h3>${yc.title}</h3>
-          <p class="muted small" style="margin:8px 0 14px;">${yc.scenario}</p>
-          <div class="option-list">
-            ${yc.options.map((o, idx) => `<button class="option-btn" data-yale-opt="${idx}">${o.text}</button>`).join("")}
-          </div>
-          <div class="feedback-box hidden" data-yale-fb></div>
-        </div>
+  let yaleIdx = 0;
+
+  document.getElementById("btnToggleYaleGuide").addEventListener("click", () => {
+    document.getElementById("yaleGuideDrawer").classList.toggle("hidden");
+  });
+
+  function renderYaleCard() {
+    const cases = SCENARIOS.yaleSwallowCases;
+    const stage = document.getElementById("yaleStage");
+    document.getElementById("yaleCounter").textContent = `Case ${Math.min(yaleIdx + 1, cases.length)} / ${cases.length}`;
+
+    if (yaleIdx >= cases.length) {
+      stage.innerHTML = `
+        <h3 style="margin-bottom:10px;">All ${cases.length} Yale Swallow Cases Complete!</h3>
+        <button class="btn btn-primary" id="btnYaleRestart">↺ Restart</button>
       `;
+      document.getElementById("btnYaleRestart").addEventListener("click", () => { yaleIdx = 0; renderYaleCard(); });
+      return;
+    }
 
-      let done = false;
-      card.querySelectorAll("[data-yale-opt]").forEach((btn) => {
-        btn.addEventListener("click", () => {
-          if (done) return;
-          done = true;
-          const idx = Number(btn.dataset.yaleOpt);
-          const chosen = yc.options[idx];
-          card.querySelectorAll("[data-yale-opt]").forEach((b, i) => {
-            b.disabled = true;
-            if (yc.options[i].correct) b.classList.add("correct");
-            else if (i === idx) b.classList.add("wrong");
-          });
-          const fb = card.querySelector("[data-yale-fb]");
-          fb.className = `feedback-box ${chosen.correct ? "ok" : "err"}`;
-          fb.innerHTML = `<strong>${chosen.correct ? "✓ Correct!" : "✕ Protocol Note:"}</strong> ${chosen.feedback}`;
-          fb.classList.remove("hidden");
+    const yc = cases[yaleIdx];
+    stage.innerHTML = `
+      <div class="tag-row">${yc.tags.map((t) => `<span class="tag-chip">${t}</span>`).join("")}</div>
+      <div class="step-prompt">${yc.scenario}</div>
+      <div class="option-list">
+        ${yc.options.map((o, i) => `<button class="option-btn" data-yale-opt="${i}">${o.text}</button>`).join("")}
+      </div>
+      <div id="yaleFb" class="feedback-box hidden"></div>
+      <div style="margin-top:14px;display:flex;justify-content:flex-end;">
+        <button class="btn btn-primary hidden" id="btnYaleNext">Next →</button>
+      </div>
+    `;
+
+    let done = false;
+    stage.querySelectorAll("[data-yale-opt]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        if (done) return;
+        done = true;
+        const idx = Number(btn.dataset.yaleOpt);
+        const chosen = yc.options[idx];
+        stage.querySelectorAll("[data-yale-opt]").forEach((b, i) => {
+          b.disabled = true;
+          if (yc.options[i].correct) b.classList.add("correct");
+          else if (i === idx) b.classList.add("wrong");
         });
+        const fb = document.getElementById("yaleFb");
+        fb.className = `feedback-box ${chosen.correct ? "ok" : "err"}`;
+        fb.innerHTML = `<strong>${chosen.correct ? "✓" : "✕"}</strong> ${chosen.feedback}`;
+        fb.classList.remove("hidden");
+        document.getElementById("btnYaleNext").classList.remove("hidden");
       });
-
-      grid.appendChild(card);
     });
+
+    document.getElementById("btnYaleNext").addEventListener("click", () => { yaleIdx++; renderYaleCard(); });
   }
 
   // --------------------------------------------------------------------------
-  // MODULE 5: INTERACTIVE NIHSS CALCULATOR
+  // MODULE 5: COMPACT NIHSS QUICK-TAP SCORER
   // --------------------------------------------------------------------------
   const nihssScores = {};
 
@@ -551,26 +517,40 @@
     grid.innerHTML = "";
     DATA.nihssItems.forEach((item) => {
       if (nihssScores[item.id] === undefined) nihssScores[item.id] = 0;
-      const card = document.createElement("div");
-      card.className = "nihss-card";
-      card.innerHTML = `
-        <h4>${item.title}</h4>
-        <div class="nihss-note">${item.note}</div>
-        ${item.options.map((opt, idx) => `
-          <button class="nihss-opt${idx === 0 ? " selected" : ""}" data-item="${item.id}" data-score="${opt.score}" data-idx="${idx}">
-            ${opt.label}
-          </button>
-        `).join("")}
+      const row = document.createElement("div");
+      row.className = "nihss-row";
+      row.innerHTML = `
+        <div class="nihss-row-top">
+          <span class="nihss-title">${item.title}</span>
+          <div class="nihss-pills">
+            ${item.options.map((opt, idx) => `
+              <button class="nihss-num${idx === 0 ? " selected" : ""}" data-score="${opt.score}" title="${opt.label}">
+                ${opt.un ? "UN" : opt.score}
+              </button>
+            `).join("")}
+            <button class="nihss-num" data-help-toggle title="Show criteria">?</button>
+          </div>
+        </div>
+        <div class="nihss-help hidden">
+          <div style="margin-bottom:4px;">${item.note}</div>
+          <ul>${item.options.map((o) => `<li>${o.label}</li>`).join("")}</ul>
+        </div>
       `;
-      card.querySelectorAll(".nihss-opt").forEach((btn) => {
+
+      row.querySelectorAll(".nihss-num[data-score]").forEach((btn) => {
         btn.addEventListener("click", () => {
-          card.querySelectorAll(".nihss-opt").forEach((b) => b.classList.remove("selected"));
+          row.querySelectorAll(".nihss-num[data-score]").forEach((b) => b.classList.remove("selected"));
           btn.classList.add("selected");
           nihssScores[item.id] = Number(btn.dataset.score);
           updateNihssTotal();
         });
       });
-      grid.appendChild(card);
+
+      row.querySelector("[data-help-toggle]").addEventListener("click", () => {
+        row.querySelector(".nihss-help").classList.toggle("hidden");
+      });
+
+      grid.appendChild(row);
     });
     updateNihssTotal();
   }
@@ -578,11 +558,11 @@
   function updateNihssTotal() {
     const total = Object.values(nihssScores).reduce((sum, v) => sum + v, 0);
     document.getElementById("nihssTotalScore").textContent = total;
-    let sev = "No Stroke Symptoms (0)";
-    if (total >= 1 && total <= 4) sev = "Minor Stroke (1–4)";
-    else if (total >= 5 && total <= 15) sev = "Moderate Stroke (5–15)";
-    else if (total >= 16 && total <= 20) sev = "Moderate-to-Severe (16–20)";
-    else if (total >= 21) sev = "Severe Stroke (21–42)";
+    let sev = "No Stroke";
+    if (total >= 1 && total <= 4) sev = "Minor (1–4)";
+    else if (total >= 5 && total <= 15) sev = "Moderate (5–15)";
+    else if (total >= 16 && total <= 20) sev = "Mod–Severe (16–20)";
+    else if (total >= 21) sev = "Severe (21–42)";
     document.getElementById("nihssSeverity").textContent = sev;
   }
 
@@ -592,7 +572,7 @@
   });
 
   // --------------------------------------------------------------------------
-  // MODULE 6: SEARCHABLE QUICK REFERENCE
+  // MODULE 6: ACCORDION QUICK REFERENCE (NO MULTI-ROLE MATRIX CLUTTER)
   // --------------------------------------------------------------------------
   function renderReference(filter = "") {
     const q = filter.trim().toLowerCase();
@@ -600,79 +580,41 @@
 
     const sections = [
       {
-        title: "⏱ Acute Stroke Time Targets & Critical Phone Numbers",
+        title: "⏱ Time Targets & Hotlines",
         html: `
-          <div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px;">
-            <span class="hotline-badge red">Inpatient RR Code Stroke: <strong>${DATA.hospital.codeStrokeNumber}</strong></span>
-            <span class="hotline-badge blue">BIDMC Telestroke: <strong>${DATA.hospital.telestrokeNumbers.join(" / ")}</strong></span>
-            <span class="hotline-badge amber">BILH / BIDMC Transfer Center: <strong>${DATA.hospital.transferCenterNumbers.join(" / ")}</strong></span>
+          <div class="tag-row">
+            <span class="hotline-badge red">Code Stroke: <strong>#444</strong></span>
+            <span class="hotline-badge blue">Telestroke: <strong>617-667-9000</strong></span>
+            <span class="hotline-badge amber">Transfer: <strong>617-278-7777</strong></span>
           </div>
           <table class="ref-table">
-            <thead><tr><th>Milestone</th><th>AJH Target</th></tr></thead>
-            <tbody>
-              ${DATA.timeTargets.map((t) => `<tr><td>${t.label}</td><td><strong>${t.display}</strong></td></tr>`).join("")}
-            </tbody>
+            ${DATA.timeTargets.map((t) => `<tr><td>${t.label}</td><td>${t.display}</td></tr>`).join("")}
           </table>
         `
       },
       {
-        title: "🚫 7 Absolute Contraindications to IV Thrombolysis (AJH)",
+        title: "🚫 7 Absolute Contraindications to IV TNK",
+        html: `<ol>${DATA.absoluteContraindications.map((c) => `<li>${c.text}</li>`).join("")}</ol>`
+      },
+      {
+        title: "⚖️ Disabling vs Non-Disabling & LVO",
         html: `
-          <ol style="padding-left:20px;font-size:0.9rem;">
-            ${DATA.absoluteContraindications.map((c) => `<li style="margin-bottom:6px;"><strong>(${c.roman})</strong> ${c.text}</li>`).join("")}
-          </ol>
+          <p><strong>Disabling:</strong> ${DATA.symptomsClassification.disabling.join(", ")}</p>
+          <p style="margin-top:8px;"><strong>Non-Disabling:</strong> ${DATA.symptomsClassification.nonDisabling.join(", ")}</p>
+          <p style="margin-top:8px;"><strong>LVO Syndrome:</strong> ${DATA.symptomsClassification.lvoSyndrome.join(" • ")}</p>
         `
       },
       {
-        title: "⚖️ Disabling vs Non-Disabling Symptoms & LVO Syndrome",
+        title: "💉 TNK Quick Notes (5 mg/mL)",
         html: `
-          <div class="three-col">
-            <div class="safety-mini-card">
-              <h4 style="color:#4ade80;">Disabling Symptoms / Deficits</h4>
-              <ul>${DATA.symptomsClassification.disabling.map((s) => `<li>${s}</li>`).join("")}</ul>
-            </div>
-            <div class="safety-mini-card">
-              <h4 style="color:#fcd34d;">Non-Disabling Symptoms</h4>
-              <ul>${DATA.symptomsClassification.nonDisabling.map((s) => `<li>${s}</li>`).join("")}</ul>
-            </div>
-            <div class="safety-mini-card">
-              <h4 style="color:#fca5a5;">Large Vessel Occlusion (LVO) Syndrome</h4>
-              <ul>${DATA.symptomsClassification.lvoSyndrome.map((s) => `<li>${s}</li>`).join("")}</ul>
-            </div>
-          </div>
+          <p><strong>Dose:</strong> 0.25 mg/kg (Max 25 mg / 5 mL) • <strong>Mix:</strong> 5.2 mL Sterile Water, gently swirl (NO SHAKE)</p>
+          <p style="margin-top:6px;"><strong>Push:</strong> 10 mL NS flush → 5-sec IV bolus → 10 mL NS flush</p>
+          <p style="margin-top:6px;"><strong>Monitor:</strong> q15m×2h → q30m×6h → q1h×16h • Call MD if BP >180/105 or <100/70</p>
         `
       },
       {
-        title: "💉 Quick Notes ~ TNK (ED & ICU Omnicell Kit)",
-        html: `
-          <div class="three-col">
-            <div class="safety-mini-card">
-              <h4>Kit Contents</h4>
-              <ul>${DATA.tnkProtocol.kitContents.map((x) => `<li>${x}</li>`).join("")}</ul>
-            </div>
-            <div class="safety-mini-card">
-              <h4>Reconstitution (5 mg/mL)</h4>
-              <ol style="padding-left:18px;font-size:0.84rem;">${DATA.tnkProtocol.reconstitutionSteps.map((x) => `<li style="margin-bottom:4px;">${x}</li>`).join("")}</ol>
-            </div>
-            <div class="safety-mini-card">
-              <h4>Administration (0.25 mg/kg, Max 25 mg)</h4>
-              <ol style="padding-left:18px;font-size:0.84rem;">${DATA.tnkProtocol.administrationSteps.map((x) => `<li style="margin-bottom:4px;">${x}</li>`).join("")}</ol>
-            </div>
-          </div>
-        `
-      },
-      {
-        title: "👥 Inpatient Rapid Response Code Stroke Team Responsibilities (All 7 Roles)",
-        html: `
-          <div class="role-grid">
-            ${DATA.roles.map((r) => `
-              <div class="role-card" style="border-top:3px solid ${r.color};">
-                <h4 style="color:${r.color};">${r.name}</h4>
-                <ul>${r.duties.map((d) => `<li>${d}</li>`).join("")}</ul>
-              </div>
-            `).join("")}
-          </div>
-        `
+        title: "🩺 Acute Stroke Provider Checklist",
+        html: `<ul>${DATA.roles[0].duties.map((d) => `<li>${d}</li>`).join("")}</ul>`
       }
     ];
 
@@ -681,13 +623,16 @@
       : sections;
 
     container.innerHTML = filtered.length
-      ? filtered.map((s) => `<div class="ref-section"><h3>${s.title}</h3>${s.html}</div>`).join("")
-      : `<div class="card"><p class="muted">No protocol items match "<strong>${filter}</strong>".</p></div>`;
+      ? filtered.map((s, idx) => `
+          <details class="ref-acc"${q || idx === 0 ? " open" : ""}>
+            <summary>${s.title}</summary>
+            <div class="ref-body">${s.html}</div>
+          </details>
+        `).join("")
+      : `<p class="muted small">No matches for "${filter}".</p>`;
   }
 
-  document.getElementById("refSearchInput").addEventListener("input", (e) => {
-    renderReference(e.target.value);
-  });
+  document.getElementById("refSearchInput").addEventListener("input", (e) => renderReference(e.target.value));
 
   // --------------------------------------------------------------------------
   // PWA SERVICE WORKER & INSTALL PROMPT
@@ -720,16 +665,14 @@
     if (installBtn) installBtn.classList.add("hidden");
   });
 
-  // --------------------------------------------------------------------------
-  // INITIALIZE ALL MODULES
-  // --------------------------------------------------------------------------
+  // INIT
   updateGlobalProgressUI();
   renderCaseGrid();
   generateTnkPatient();
   renderTnkSequencer();
   renderTnkSafetyCards();
   initTsDrill();
-  renderYaleCases();
+  renderYaleCard();
   renderNihss();
   renderReference();
 })();
