@@ -1,19 +1,25 @@
 // ============================================================================
-// AJH StrokeSim — Network-First with Offline Fallback Service Worker
+// AJH StrokeSim — Network-First with Offline Fallback Service Worker (v5)
 // ============================================================================
 
-const CACHE_NAME = "ajh-strokesim-v4";
+const CACHE_NAME = "ajh-strokesim-v5";
 const PRECACHE_URLS = [
   "./",
   "./index.html",
-  "./styles.css?v=4",
-  "./js/data-protocols.js?v=4",
-  "./js/data-scenarios.js?v=4",
-  "./js/app.js?v=4",
+  "./styles.css?v=5",
+  "./js/data-protocols.js?v=5",
+  "./js/data-scenarios.js?v=5",
+  "./js/app.js?v=5",
   "./manifest.webmanifest",
   "./icons/icon-192.png",
   "./icons/icon-512.png",
-  "./icons/icon-512-maskable.png"
+  "./icons/icon-512-maskable.png",
+  "./images/case-1.jpg",
+  "./images/case-2.jpg",
+  "./images/case-3.jpg",
+  "./images/case-4.jpg",
+  "./images/case-5.jpg",
+  "./images/case-6.jpg"
 ];
 
 self.addEventListener("install", (event) => {

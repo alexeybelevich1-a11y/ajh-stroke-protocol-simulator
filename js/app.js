@@ -1,10 +1,19 @@
 // ============================================================================
-// AJH StrokeSim — Minimal, Single-Focus Interactive App Engine
+// AJH StrokeSim v5 — Visual, Interactive, Case-Based Clinical Simulator
 // ============================================================================
 
 (function () {
   const DATA = window.AJH_DATA;
   const SCENARIOS = window.AJH_SCENARIOS;
+
+  const CASE_IMAGES = {
+    "case-tnk-classic": "./images/case-1.jpg",
+    "case-lvo-doac": "./images/case-2.jpg",
+    "case-ich": "./images/case-3.jpg",
+    "case-wakeup-lvo": "./images/case-4.jpg",
+    "case-mimic-nondisabling": "./images/case-5.jpg",
+    "case-post-tnk-bleed": "./images/case-6.jpg"
+  };
 
   const STORAGE_KEY = "ajh_strokesim_progress_v1";
   let progress = loadProgress();
@@ -28,10 +37,15 @@
   function updateGlobalProgressUI() {
     const total = SCENARIOS.codeStrokeCases.length;
     const done = Object.keys(progress.completedCases || {}).length;
-    document.getElementById("globalProgressText").textContent = `${done} / ${total}`;
+    const pct = Math.round((done / total) * 100);
+    document.getElementById("globalProgressText").textContent = `${done} / ${total} Mastered`;
+    const fill = document.getElementById("heroMasteryFill");
+    const label = document.getElementById("heroMasteryLabel");
+    if (fill) fill.style.width = `${pct}%`;
+    if (label) label.textContent = `${done} of ${total} cases mastered`;
   }
 
-  // Hotlines toggle drawer
+  // Hotlines toggle
   const btnHotlines = document.getElementById("btnToggleHotlines");
   const hotlineDrawer = document.getElementById("hotlineDrawer");
   btnHotlines.addEventListener("click", () => {
@@ -54,7 +68,7 @@
   });
 
   // --------------------------------------------------------------------------
-  // MODULE 1: CODE STROKE SIMULATIONS (NO PERSISTENT VITALS, NO ROLE CLUTTER)
+  // MODULE 1: VISUAL CASE-BASED CODE STROKE SIMULATIONS
   // --------------------------------------------------------------------------
   let activeCase = null;
   let activeStepIdx = 0;
@@ -67,12 +81,22 @@
   const simRunner = document.getElementById("sim-runner");
   const simStage = document.getElementById("simStage");
   const simClockDisplay = document.getElementById("simClockDisplay");
+  const simMilestones = document.getElementById("simMilestones");
+  const simStepper = document.getElementById("simStepper");
   const simChartDrawer = document.getElementById("simChartDrawer");
   const btnToggleChart = document.getElementById("btnToggleChart");
 
   btnToggleChart.addEventListener("click", () => {
     const isHidden = simChartDrawer.classList.toggle("hidden");
     btnToggleChart.setAttribute("aria-expanded", String(!isHidden));
+  });
+
+  document.getElementById("btnRandomCase").addEventListener("click", () => {
+    const cases = SCENARIOS.codeStrokeCases;
+    const unmastered = cases.filter((c) => !progress.completedCases[c.id]);
+    const pool = unmastered.length ? unmastered : cases;
+    const pick = pool[Math.floor(Math.random() * pool.length)];
+    startCase(pick.id);
   });
 
   function renderCaseGrid() {
@@ -83,21 +107,30 @@
         c.difficulty === "Core" ? "badge-core" :
         c.difficulty === "Intermediate" ? "badge-intermediate" :
         c.difficulty === "Tricky" ? "badge-tricky" : "badge-high";
+      const imgSrc = CASE_IMAGES[c.id] || "";
 
       const card = document.createElement("div");
       card.className = `case-card${isDone ? " completed" : ""}`;
       card.innerHTML = `
-        <div>
-          <div class="case-meta">
+        <div class="case-thumb-wrap">
+          <img class="case-thumb" src="${imgSrc}" alt="${c.blindTitle} clinical scene" loading="lazy" />
+          <div class="case-thumb-overlay">
             <span class="badge ${badgeClass}">${c.difficulty}</span>
             ${isDone ? `<span class="badge badge-done">✓ ${progress.completedCases[c.id].score}%</span>` : ""}
           </div>
-          <h3>${c.blindTitle}</h3>
-          <p class="muted small">${c.blindMeta}</p>
         </div>
-        <button class="btn btn-primary small-btn" style="align-self:flex-start;">
-          ${isDone ? "Replay" : "Start"} →
-        </button>
+        <div class="case-body">
+          <div>
+            <h3 style="margin:0 0 6px;">${c.blindTitle}</h3>
+            <div class="case-meta-row">
+              <span class="meta-pill">${c.blindMeta}</span>
+              <span class="meta-pill">${c.steps.length} steps</span>
+            </div>
+          </div>
+          <button class="btn btn-primary" style="width:100%;">
+            ${isDone ? "Replay Case" : "Start Simulation"} →
+          </button>
+        </div>
       `;
       card.addEventListener("click", () => startCase(c.id));
       caseGrid.appendChild(card);
@@ -118,12 +151,11 @@
     stepScore = 0;
     stepAnswered = false;
 
-    // Populate on-demand chart drawer (stays hidden unless tapped)
     const p = activeCase.patient;
     simChartDrawer.classList.add("hidden");
     btnToggleChart.setAttribute("aria-expanded", "false");
     simChartDrawer.innerHTML = `
-      <div style="font-weight:700;margin-bottom:6px;">${p.name} • ${p.unit} • ${p.weightKg} kg • LKW: ${p.lkw}</div>
+      <div style="font-weight:700;margin-bottom:8px;">${p.name} • ${p.unit} • ${p.weightKg} kg • LKW: ${p.lkw}</div>
       <div class="tag-row">
         <span class="tag-chip">BP ${p.bp}</span>
         <span class="tag-chip">HR ${p.hr}</span>
@@ -139,30 +171,61 @@
     renderSimStep();
   }
 
-  function renderSimStep() {
+  function updateClockAndStepper() {
     simClockDisplay.textContent = `⏱ ${String(elapsedMin).padStart(2, "0")} min`;
+    const milestones = [
+      { label: "MD ≤10m", limit: 10 },
+      { label: "CT ≤25m", limit: 25 },
+      { label: "TNK ≤45m", limit: 45 }
+    ];
+    simMilestones.innerHTML = milestones
+      .map((m) => `<span class="m-chip ${elapsedMin <= m.limit ? "met" : "missed"}">${m.label}</span>`)
+      .join("");
+
+    simStepper.innerHTML = activeCase.steps
+      .map((_, i) => {
+        const cls = i < activeStepIdx ? "done" : i === activeStepIdx ? "current" : "";
+        return `<div class="stepper-seg ${cls}"></div>`;
+      })
+      .join("");
+  }
+
+  function renderSimStep() {
+    updateClockAndStepper();
+    const imgSrc = CASE_IMAGES[activeCase.id] || "";
+
     if (activeStepIdx >= activeCase.steps.length) {
       renderSimDebrief();
       return;
     }
 
     const step = activeCase.steps[activeStepIdx];
+    const letters = ["A", "B", "C", "D"];
     stepAnswered = false;
+
     simStage.innerHTML = `
-      <div class="step-header">
-        <span class="badge badge-core">Step ${activeStepIdx + 1} / ${activeCase.steps.length}</span>
-        <span class="muted small">${step.milestone}</span>
+      <div class="sim-hero-banner">
+        <img src="${imgSrc}" alt="${activeCase.blindTitle}" />
+        <div class="sim-hero-caption">
+          <div>
+            <span class="badge badge-core">${activeCase.blindTitle} • Step ${activeStepIdx + 1} of ${activeCase.steps.length}</span>
+            <div style="font-size:0.9rem;font-weight:700;margin-top:4px;color:#fff;">${activeCase.blindMeta} • ${step.milestone}</div>
+          </div>
+        </div>
       </div>
       <div class="step-prompt">${step.prompt}</div>
       <div class="option-list">
         ${step.options.map((opt, idx) => `
-          <button class="option-btn" data-opt-idx="${idx}">${opt.text}</button>
+          <button class="option-btn" data-opt-idx="${idx}">
+            <span class="opt-letter">${letters[idx] || idx + 1}</span>
+            <span>${opt.text}</span>
+          </button>
         `).join("")}
       </div>
       <div id="simFeedback" class="feedback-box hidden"></div>
-      <div style="margin-top:14px;display:flex;justify-content:flex-end;">
+      <div style="margin-top:16px;display:flex;justify-content:flex-end;">
         <button class="btn btn-primary hidden" id="btnNextSimStep">
-          ${activeStepIdx === activeCase.steps.length - 1 ? "Finish →" : "Next →"}
+          ${activeStepIdx === activeCase.steps.length - 1 ? "See Case Outcome →" : "Next Decision →"}
         </button>
       </div>
     `;
@@ -184,7 +247,7 @@
 
     elapsedMin += step.timeDelta + (chosen.timePenalty || 0);
     if (chosen.correct) stepScore++;
-    simClockDisplay.textContent = `⏱ ${String(elapsedMin).padStart(2, "0")} min`;
+    updateClockAndStepper();
 
     simStage.querySelectorAll(".option-btn").forEach((b, i) => {
       b.disabled = true;
@@ -194,7 +257,7 @@
 
     const fb = document.getElementById("simFeedback");
     fb.className = `feedback-box ${chosen.correct ? "ok" : "err"}`;
-    fb.innerHTML = `<strong>${chosen.correct ? "✓ Correct" : "✕ Deviation"}${chosen.timePenalty ? ` (+${chosen.timePenalty}m)` : ""}:</strong> ${chosen.feedback}`;
+    fb.innerHTML = `<strong>${chosen.correct ? "✓ Correct" : "✕ Protocol Deviation"}${chosen.timePenalty ? ` (+${chosen.timePenalty} min)` : ""}:</strong> ${chosen.feedback}`;
     fb.classList.remove("hidden");
     document.getElementById("btnNextSimStep").classList.remove("hidden");
   }
@@ -203,13 +266,24 @@
     const pct = Math.round((stepScore / activeCase.steps.length) * 100);
     progress.completedCases[activeCase.id] = { score: pct, time: elapsedMin };
     saveProgress();
+    const imgSrc = CASE_IMAGES[activeCase.id] || "";
 
     simStage.innerHTML = `
-      <span class="badge ${pct === 100 ? "badge-done" : "badge-intermediate"}">Complete</span>
-      <h2 style="margin:8px 0 4px;">${activeCase.title}</h2>
-      <p class="muted" style="margin-bottom:16px;">Score: <strong>${stepScore}/${activeCase.steps.length} (${pct}%)</strong> • Clock: <strong>${elapsedMin} min</strong></p>
+      <div class="sim-hero-banner">
+        <img src="${imgSrc}" alt="${activeCase.title}" />
+        <div class="sim-hero-caption">
+          <div>
+            <span class="badge ${pct === 100 ? "badge-done" : "badge-intermediate"}">Case Complete</span>
+            <h2 style="margin-top:4px;color:#fff;font-size:1.25rem;">${activeCase.title}</h2>
+          </div>
+        </div>
+      </div>
+      <div class="tag-row" style="margin-bottom:16px;">
+        <span class="tag-chip">Accuracy: ${stepScore} / ${activeCase.steps.length} (${pct}%)</span>
+        <span class="tag-chip">Simulated Clock: ${elapsedMin} min</span>
+      </div>
       <div class="btn-row">
-        <button class="btn btn-primary" id="btnReplayCase">↺ Replay</button>
+        <button class="btn btn-primary" id="btnReplayCase">↺ Replay Case</button>
         <button class="btn btn-ghost" id="btnReturnHub">← All Cases</button>
       </div>
     `;
@@ -223,7 +297,7 @@
   }
 
   // --------------------------------------------------------------------------
-  // MODULE 2: TNK MIX & DOSE LAB (SUB-TABS: 1 FOCUS AT A TIME)
+  // MODULE 2: TNK LAB + LIVE SYRINGE GAUGE
   // --------------------------------------------------------------------------
   document.querySelectorAll("[data-tnk-sub]").forEach((btn) => {
     btn.addEventListener("click", () => {
@@ -235,16 +309,37 @@
 
   let tnkWeightKg = 80;
 
+  function updateSyringeGauge(mlVal) {
+    const fill = document.getElementById("syringeFill");
+    const readout = document.getElementById("syringeReadout");
+    if (isNaN(mlVal) || mlVal <= 0) {
+      fill.style.width = "0%";
+      readout.textContent = "Enter volume to preview draw";
+      return;
+    }
+    const clamped = Math.min(5, Math.max(0, mlVal));
+    fill.style.width = `${(clamped / 5) * 100}%`;
+    fill.style.background = mlVal > 5 ? "#ef4444" : "linear-gradient(90deg, #38bdf8, #22c55e)";
+    readout.textContent = mlVal > 5
+      ? `⚠️ ${mlVal} mL exceeds 5.0 mL (25 mg) MAX dose!`
+      : `Drawing ${mlVal} mL (${(mlVal * 5).toFixed(1)} mg)`;
+  }
+
+  document.getElementById("tnkMlInput").addEventListener("input", (e) => {
+    updateSyringeGauge(parseFloat(e.target.value));
+  });
+
   function generateTnkPatient() {
     const weights = [52, 60, 68, 72, 76, 80, 84, 88, 92, 96, 104, 112, 124];
     tnkWeightKg = weights[Math.floor(Math.random() * weights.length)];
     const lbs = Math.round(tnkWeightKg * 2.20462);
     document.getElementById("tnkPatientBox").innerHTML = `
-      <div style="font-size:1.25rem;font-weight:800;">Weight: <span style="color:var(--primary);">${tnkWeightKg} kg</span> <span class="muted small">(${lbs} lbs)</span></div>
-      <div class="muted small">Concentration: 5 mg/mL (25 mg + 5.2 mL SW)</div>
+      <div style="font-size:1.35rem;font-weight:800;">Patient Weight: <span style="color:var(--primary);">${tnkWeightKg} kg</span> <span class="muted small">(${lbs} lbs)</span></div>
+      <div class="muted small" style="margin-top:4px;">Reconstituted TNK: <strong>5 mg/mL</strong> (25 mg vial + 5.2 mL Sterile Water)</div>
     `;
     document.getElementById("tnkMgInput").value = "";
     document.getElementById("tnkMlInput").value = "";
+    updateSyringeGauge(0);
     document.getElementById("tnkDoseFeedback").classList.add("hidden");
   }
 
@@ -253,7 +348,7 @@
   document.getElementById("btnShowTnkHint").addEventListener("click", () => {
     const fb = document.getElementById("tnkDoseFeedback");
     fb.className = "feedback-box info";
-    fb.innerHTML = `<strong>0.25 mg/kg</strong> (Max <strong>25 mg</strong>) • Volume = mg ÷ <strong>5 mg/mL</strong> (Max <strong>5 mL</strong>)`;
+    fb.innerHTML = `<strong>0.25 mg/kg</strong> (Max <strong>25 mg</strong>) • Volume = mg ÷ <strong>5 mg/mL</strong> (Max <strong>5.0 mL</strong>)`;
     fb.classList.remove("hidden");
   });
 
@@ -277,6 +372,7 @@
       ? `<strong>✓ Exact!</strong> ${expectedMg} mg (${expectedMl} mL)${tnkWeightKg >= 100 ? " — capped at 25 mg max!" : ""}`
       : `<strong>✕ Expected:</strong> ${expectedMg} mg → <strong>${expectedMl} mL</strong>`;
     fb.classList.remove("hidden");
+    updateSyringeGauge(expectedMl);
   });
 
   const TNK_TRUE_STEPS = [
@@ -313,7 +409,7 @@
       return;
     }
 
-    progressEl.textContent = `Step ${tnkSeqIdx + 1} of ${TNK_TRUE_STEPS.length}`;
+    progressEl.textContent = `Select Step ${tnkSeqIdx + 1} of ${TNK_TRUE_STEPS.length}`;
     const pool = [
       ...TNK_TRUE_STEPS.slice(tnkSeqIdx).map((text) => ({ text, trap: null })),
       ...TNK_TRAPS
@@ -327,7 +423,7 @@
       btn.addEventListener("click", () => {
         if (item.trap) {
           fb.className = "feedback-box err";
-          fb.innerHTML = `<strong>✕ Trap:</strong> ${item.trap}`;
+          fb.innerHTML = `<strong>✕ Safety Trap:</strong> ${item.trap}`;
           fb.classList.remove("hidden");
         } else if (item.text === TNK_TRUE_STEPS[tnkSeqIdx]) {
           tnkSeqIdx++;
@@ -368,7 +464,7 @@
   }
 
   // --------------------------------------------------------------------------
-  // MODULE 3: TELESTROKE FLASHCARDS
+  // MODULE 3: TELESTROKE DRILL
   // --------------------------------------------------------------------------
   const TS_CHOICES = [
     { key: "en_route", label: "Activate EN ROUTE to CT" },
@@ -389,15 +485,18 @@
   }
 
   function updateTsStats() {
-    document.getElementById("tsScorePill").textContent = `${tsCorrect} / ${tsAttempts}`;
+    document.getElementById("tsCounter").textContent = `${Math.min(tsIdx + 1, tsQueue.length)} / ${tsQueue.length}`;
+    document.getElementById("tsScorePill").textContent = `Score: ${tsCorrect} / ${tsAttempts}`;
     document.getElementById("tsStreakPill").textContent = `${tsStreak} 🔥`;
+    document.getElementById("tsProgressFill").style.width = `${(tsIdx / tsQueue.length) * 100}%`;
   }
 
   function renderTsCard() {
+    updateTsStats();
     const card = document.getElementById("tsDrillCard");
     if (tsIdx >= tsQueue.length) {
       card.innerHTML = `
-        <h3 style="margin-bottom:8px;">Done! ${tsCorrect} / ${tsQueue.length} (${Math.round((tsCorrect / tsQueue.length) * 100)}%)</h3>
+        <h3 style="margin-bottom:10px;">Drill Complete! ${tsCorrect} / ${tsQueue.length} (${Math.round((tsCorrect / tsQueue.length) * 100)}%)</h3>
         <button class="btn btn-primary" id="btnTsAgain">Shuffle &amp; Replay</button>
       `;
       document.getElementById("btnTsAgain").addEventListener("click", initTsDrill);
@@ -415,7 +514,7 @@
       </div>
       <div id="tsFeedback" class="feedback-box hidden"></div>
       <div style="margin-top:14px;display:flex;justify-content:flex-end;">
-        <button class="btn btn-primary hidden" id="btnTsNext">Next →</button>
+        <button class="btn btn-primary hidden" id="btnTsNext">Next Scenario →</button>
       </div>
     `;
 
@@ -449,7 +548,7 @@
   document.getElementById("btnResetTsDrill").addEventListener("click", initTsDrill);
 
   // --------------------------------------------------------------------------
-  // MODULE 4: YALE SWALLOW (SINGLE-CARD FLASHCARDS)
+  // MODULE 4: YALE SWALLOW
   // --------------------------------------------------------------------------
   let yaleIdx = 0;
 
@@ -461,6 +560,7 @@
     const cases = SCENARIOS.yaleSwallowCases;
     const stage = document.getElementById("yaleStage");
     document.getElementById("yaleCounter").textContent = `Case ${Math.min(yaleIdx + 1, cases.length)} / ${cases.length}`;
+    document.getElementById("yaleProgressFill").style.width = `${(yaleIdx / cases.length) * 100}%`;
 
     if (yaleIdx >= cases.length) {
       stage.innerHTML = `
@@ -476,11 +576,16 @@
       <div class="tag-row">${yc.tags.map((t) => `<span class="tag-chip">${t}</span>`).join("")}</div>
       <div class="step-prompt">${yc.scenario}</div>
       <div class="option-list">
-        ${yc.options.map((o, i) => `<button class="option-btn" data-yale-opt="${i}">${o.text}</button>`).join("")}
+        ${yc.options.map((o, i) => `
+          <button class="option-btn" data-yale-opt="${i}">
+            <span class="opt-letter">${i === 0 ? "A" : "B"}</span>
+            <span>${o.text}</span>
+          </button>
+        `).join("")}
       </div>
       <div id="yaleFb" class="feedback-box hidden"></div>
       <div style="margin-top:14px;display:flex;justify-content:flex-end;">
-        <button class="btn btn-primary hidden" id="btnYaleNext">Next →</button>
+        <button class="btn btn-primary hidden" id="btnYaleNext">Next Case →</button>
       </div>
     `;
 
@@ -508,7 +613,7 @@
   }
 
   // --------------------------------------------------------------------------
-  // MODULE 5: COMPACT NIHSS QUICK-TAP SCORER
+  // MODULE 5: COMPACT NIHSS
   // --------------------------------------------------------------------------
   const nihssScores = {};
 
@@ -572,7 +677,7 @@
   });
 
   // --------------------------------------------------------------------------
-  // MODULE 6: ACCORDION QUICK REFERENCE (NO MULTI-ROLE MATRIX CLUTTER)
+  // MODULE 6: ACCORDION QUICK REFERENCE
   // --------------------------------------------------------------------------
   function renderReference(filter = "") {
     const q = filter.trim().toLowerCase();

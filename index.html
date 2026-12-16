@@ -10,46 +10,46 @@
   <link rel="manifest" href="./manifest.webmanifest" />
   <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png" />
   <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png" />
-  <title>AJH StrokeSim</title>
-  <link rel="stylesheet" href="styles.css?v=4" />
+  <title>AJH StrokeSim — Anna Jaques Hospital</title>
+  <link rel="stylesheet" href="styles.css?v=5" />
 </head>
 <body>
   <div class="app-shell">
-    <!-- MINIMAL TOPBAR -->
+    <!-- BALANCED TOPBAR -->
     <header class="topbar">
       <div class="brand">
         <div class="brand-icon" aria-hidden="true">⚡</div>
         <div>
           <h1>AJH StrokeSim</h1>
-          <p class="subtitle">Anna Jaques Hospital</p>
+          <p class="subtitle">Anna Jaques Hospital • Acute Stroke Simulator</p>
         </div>
       </div>
 
       <div class="topbar-right">
-        <button class="btn btn-primary small-btn hidden" id="btnInstallPwa">⬇ Install</button>
+        <button class="btn btn-primary small-btn hidden" id="btnInstallPwa">⬇ Install App</button>
         <button class="btn btn-ghost small-btn" id="btnToggleHotlines" aria-expanded="false">📞 Hotlines</button>
         <div class="stat-pill" id="globalProgressPill">
           <span class="dot"></span>
-          <span id="globalProgressText">0 / 6</span>
+          <span id="globalProgressText">0 / 6 Mastered</span>
         </div>
       </div>
     </header>
 
-    <!-- COLLAPSIBLE HOTLINES DRAWER (HIDDEN BY DEFAULT) -->
+    <!-- ON-DEMAND HOTLINES DRAWER -->
     <div id="hotlineDrawer" class="hotline-drawer hidden">
       <span class="hotline-badge red">Code Stroke: <strong>#444</strong></span>
-      <span class="hotline-badge blue">Telestroke: <strong>617-667-9000</strong></span>
-      <span class="hotline-badge amber">BILH Transfer: <strong>617-278-7777</strong></span>
+      <span class="hotline-badge blue">BIDMC Telestroke: <strong>617-667-9000</strong> / <strong>978-667-9000</strong></span>
+      <span class="hotline-badge amber">BILH Transfer Center: <strong>617-278-7777</strong> / <strong>978-278-7777</strong></span>
     </div>
 
-    <!-- CLEAN NAVIGATION TABS -->
+    <!-- NAVIGATION TABS -->
     <nav class="nav-tabs" role="tablist" aria-label="Simulator Modules">
-      <button class="nav-tab active" data-tab="sim" role="tab" aria-selected="true">🚑 Sims</button>
+      <button class="nav-tab active" data-tab="sim" role="tab" aria-selected="true">🚑 Code Stroke Sims</button>
       <button class="nav-tab" data-tab="tnk" role="tab" aria-selected="false">💉 TNK Lab</button>
-      <button class="nav-tab" data-tab="telestroke" role="tab" aria-selected="false">📡 Telestroke</button>
-      <button class="nav-tab" data-tab="yale" role="tab" aria-selected="false">💧 Swallow</button>
-      <button class="nav-tab" data-tab="nihss" role="tab" aria-selected="false">🧠 NIHSS</button>
-      <button class="nav-tab" data-tab="reference" role="tab" aria-selected="false">📋 Ref</button>
+      <button class="nav-tab" data-tab="telestroke" role="tab" aria-selected="false">📡 Telestroke Drill</button>
+      <button class="nav-tab" data-tab="yale" role="tab" aria-selected="false">💧 Yale Swallow</button>
+      <button class="nav-tab" data-tab="nihss" role="tab" aria-selected="false">🧠 NIHSS Scorer</button>
+      <button class="nav-tab" data-tab="reference" role="tab" aria-selected="false">📋 Quick Ref</button>
     </nav>
 
     <!-- MAIN CONTENT -->
@@ -57,14 +57,27 @@
       <!-- TAB 1: CODE STROKE SIMULATIONS -->
       <section id="tab-sim" class="tab-panel active">
         <div id="sim-hub">
+          <!-- VISUAL HERO STRIP -->
+          <div class="hero-strip">
+            <div class="hero-left">
+              <h2>Code Stroke Simulations</h2>
+              <div class="mastery-bar-wrap">
+                <div class="mastery-bar"><div class="mastery-fill" id="heroMasteryFill" style="width:0%"></div></div>
+                <span class="muted small" id="heroMasteryLabel">0 of 6 cases mastered</span>
+              </div>
+            </div>
+            <button class="btn btn-primary" id="btnRandomCase">🎲 Start Random Case</button>
+          </div>
+
           <div class="case-grid" id="caseGrid"></div>
         </div>
 
         <div id="sim-runner" class="hidden">
           <div class="sim-top-controls">
-            <button class="btn btn-ghost small-btn" id="btnBackToCases">← Cases</button>
+            <button class="btn btn-ghost small-btn" id="btnBackToCases">← All Cases</button>
             <div class="sim-status-group">
               <span class="clock-pill" id="simClockDisplay">⏱ 00 min</span>
+              <div class="milestone-chips" id="simMilestones"></div>
               <button class="btn btn-ghost small-btn" id="btnToggleChart" aria-expanded="false">📋 Chart</button>
             </div>
           </div>
@@ -72,40 +85,60 @@
           <!-- ON-DEMAND PATIENT CHART (HIDDEN BY DEFAULT) -->
           <div id="simChartDrawer" class="chart-drawer hidden"></div>
 
-          <!-- SINGLE-FOCUS STEP CARD -->
+          <!-- VISUAL STEP PROGRESS BAR -->
+          <div class="stepper-bar" id="simStepper"></div>
+
+          <!-- MAIN SIMULATION CARD -->
           <div class="focus-card" id="simStage"></div>
         </div>
       </section>
 
-      <!-- TAB 2: TNK MIX & DOSE LAB (ONE VIEW AT A TIME) -->
+      <!-- TAB 2: TNK LAB -->
       <section id="tab-tnk" class="tab-panel">
         <div class="sub-tabs" role="tablist">
-          <button class="sub-tab active" data-tnk-sub="dose">1. Dose Calc</button>
-          <button class="sub-tab" data-tnk-sub="seq">2. Mix &amp; Push</button>
-          <button class="sub-tab" data-tnk-sub="safety">3. Alerts</button>
+          <button class="sub-tab active" data-tnk-sub="dose">1. Dose Calculator</button>
+          <button class="sub-tab" data-tnk-sub="seq">2. Mix &amp; Push Sequence</button>
+          <button class="sub-tab" data-tnk-sub="safety">3. Pre / Post Alerts</button>
         </div>
 
         <div id="tnk-sub-dose" class="focus-card tnk-sub-panel">
           <div class="step-header">
-            <h3>Weight-Based TNK Dose</h3>
+            <h3>Weight-Based TNK Dosing (0.25 mg/kg)</h3>
             <button class="btn btn-ghost small-btn" id="btnNewTnkPatient">🎲 New Weight</button>
           </div>
-          <div class="tnk-patient-box" id="tnkPatientBox"></div>
-          <div class="form-row">
-            <div class="field">
-              <label for="tnkMgInput">Dose (mg)</label>
-              <input type="number" step="0.01" id="tnkMgInput" placeholder="e.g. 20" />
+
+          <div class="tnk-grid">
+            <div>
+              <div class="tnk-patient-box" id="tnkPatientBox"></div>
+              <div class="form-row">
+                <div class="field">
+                  <label for="tnkMgInput">Ordered Dose (mg)</label>
+                  <input type="number" step="0.01" id="tnkMgInput" placeholder="e.g. 20" />
+                </div>
+                <div class="field">
+                  <label for="tnkMlInput">Withdraw Volume (mL)</label>
+                  <input type="number" step="0.01" id="tnkMlInput" placeholder="e.g. 4.0" />
+                </div>
+              </div>
+              <div class="btn-row">
+                <button class="btn btn-primary" id="btnCheckTnkDose">Verify Dose</button>
+                <button class="btn btn-ghost" id="btnShowTnkHint">Show Formula</button>
+              </div>
+              <div id="tnkDoseFeedback" class="feedback-box hidden"></div>
             </div>
-            <div class="field">
-              <label for="tnkMlInput">Volume (mL)</label>
-              <input type="number" step="0.01" id="tnkMlInput" placeholder="e.g. 4.0" />
+
+            <!-- VISUAL 5 mL SYRINGE GAUGE -->
+            <div class="syringe-card">
+              <div class="syringe-title">5 mL Syringe Visual (5 mg/mL)</div>
+              <div class="syringe-track">
+                <div class="syringe-fill" id="syringeFill" style="width: 0%;"></div>
+              </div>
+              <div class="syringe-ticks">
+                <span>0 mL</span><span>1</span><span>2</span><span>3</span><span>4</span><span>5 mL (Max)</span>
+              </div>
+              <div class="syringe-readout" id="syringeReadout">Enter volume to preview draw</div>
             </div>
           </div>
-          <div class="btn-row">
-            <button class="btn btn-primary" id="btnCheckTnkDose">Check</button>
-            <button class="btn btn-ghost" id="btnShowTnkHint">Formula</button>
-          </div>
-          <div id="tnkDoseFeedback" class="feedback-box hidden"></div>
         </div>
 
         <div id="tnk-sub-seq" class="focus-card tnk-sub-panel hidden">
@@ -126,39 +159,42 @@
       <!-- TAB 3: BIDMC TELESTROKE DRILL -->
       <section id="tab-telestroke" class="tab-panel">
         <div class="focus-card">
-          <div class="step-header" style="margin-bottom:14px;">
+          <div class="step-header">
             <div class="drill-stats">
-              <span class="pill" id="tsScorePill">0 / 0</span>
+              <span class="pill" id="tsCounter">1 / 12</span>
+              <span class="pill" id="tsScorePill">Score: 0 / 0</span>
               <span class="pill accent" id="tsStreakPill">0 🔥</span>
             </div>
             <button class="btn btn-ghost small-btn" id="btnResetTsDrill">↺ Restart</button>
           </div>
+          <div class="mastery-bar" style="margin: 8px 0 18px;"><div class="mastery-fill" id="tsProgressFill" style="width:0%"></div></div>
           <div id="tsDrillCard"></div>
         </div>
       </section>
 
-      <!-- TAB 4: YALE SWALLOW PROTOCOL (SINGLE-CARD FLASHCARDS) -->
+      <!-- TAB 4: YALE SWALLOW PROTOCOL -->
       <section id="tab-yale" class="tab-panel">
         <div class="focus-card">
-          <div class="step-header" style="margin-bottom:12px;">
+          <div class="step-header">
             <span class="pill" id="yaleCounter">Case 1 / 6</span>
-            <button class="btn btn-ghost small-btn" id="btnToggleYaleGuide">📖 Steps</button>
+            <button class="btn btn-ghost small-btn" id="btnToggleYaleGuide">📖 Protocol Steps</button>
           </div>
+          <div class="mastery-bar" style="margin: 8px 0 16px;"><div class="mastery-fill" id="yaleProgressFill" style="width:0%"></div></div>
           <div id="yaleGuideDrawer" class="chart-drawer hidden" style="margin-bottom:14px;">
             <p class="small"><strong>Exclusions:</strong> Not awake, existing NPO, HOB ≤30° (no auto SLP) • Active trach / prior dysphagia (+ SLP)</p>
-            <p class="small" style="margin-top:4px;"><strong>Step 1:</strong> Orientation + commands (Disorientation ≠ exclusion!)</p>
-            <p class="small" style="margin-top:4px;"><strong>Step 2:</strong> Lips / tongue / smile (clinical judgment)</p>
+            <p class="small" style="margin-top:4px;"><strong>Step 1:</strong> Orientation + commands (Disorientation ≠ exclusion)</p>
+            <p class="small" style="margin-top:4px;"><strong>Step 2:</strong> Lips / tongue / smile (nursing clinical judgment)</p>
             <p class="small" style="margin-top:4px;"><strong>Step 3:</strong> Upright 80–90°, 3 oz (90 mL) uninterrupted, observe 1 min</p>
           </div>
           <div id="yaleStage"></div>
         </div>
       </section>
 
-      <!-- TAB 5: COMPACT NIHSS CALCULATOR -->
+      <!-- TAB 5: COMPACT NIHSS SCORER -->
       <section id="tab-nihss" class="tab-panel">
         <div class="focus-card">
           <div class="nihss-bar">
-            <div>
+            <div style="display:flex;align-items:baseline;gap:12px;">
               <span class="nihss-value" id="nihssTotalScore">0</span>
               <span class="nihss-severity" id="nihssSeverity">No Stroke</span>
             </div>
@@ -168,18 +204,18 @@
         </div>
       </section>
 
-      <!-- TAB 6: ACCORDION QUICK REFERENCE -->
+      <!-- TAB 6: QUICK REFERENCE -->
       <section id="tab-reference" class="tab-panel">
         <div class="focus-card">
-          <input type="search" id="refSearchInput" class="search-input" placeholder="Search (e.g. DOAC, 90 min, ICU RN, #444)..." />
+          <input type="search" id="refSearchInput" class="search-input" placeholder="Search protocol (e.g. DOAC, 90 min, #444, TNK)..." />
           <div id="referenceContainer" style="margin-top:14px;"></div>
         </div>
       </section>
     </main>
   </div>
 
-  <script src="js/data-protocols.js?v=4"></script>
-  <script src="js/data-scenarios.js?v=4"></script>
-  <script src="js/app.js?v=4"></script>
+  <script src="js/data-protocols.js?v=5"></script>
+  <script src="js/data-scenarios.js?v=5"></script>
+  <script src="js/app.js?v=5"></script>
 </body>
 </html>
