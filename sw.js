@@ -2,7 +2,7 @@
 // AJH StrokeSim — Offline-First Service Worker (GitHub Pages compatible)
 // ============================================================================
 
-const CACHE_NAME = "ajh-strokesim-v1";
+const CACHE_NAME = "ajh-strokesim-v2";
 const PRECACHE_URLS = [
   "./",
   "./index.html",
