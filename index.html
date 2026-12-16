@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#0b1220" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="AJH StrokeSim" />
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png" />
+  <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png" />
+  <title>AJH StrokeSim — Anna Jaques Hospital Stroke Protocol Simulator</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- TOP HEADER -->
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-icon" aria-hidden="true">⚡</div>
+        <div>
+          <h1>AJH StrokeSim</h1>
+          <p class="subtitle">Beth Israel Lahey Health • Anna Jaques Hospital Stroke Program</p>
+        </div>
+      </div>
+
+      <div class="topbar-right">
+        <button class="btn btn-primary small-btn hidden" id="btnInstallPwa" title="Install AJH StrokeSim on your device">⬇ Install App</button>
+        <div class="stat-pill" id="globalProgressPill" title="Completed simulations & drills">
+          <span class="dot"></span>
+          <span id="globalProgressText">0 / 6 Cases Mastered</span>
+        </div>
+        <div class="hotline-strip" aria-label="Critical Numbers">
+          <span class="hotline-badge red">Code Stroke: <strong>#444</strong></span>
+          <span class="hotline-badge blue">Telestroke: <strong>617-667-9000</strong></span>
+          <span class="hotline-badge amber">Transfer: <strong>617-278-7777</strong></span>
+        </div>
+      </div>
+    </header>
+
+    <!-- NAVIGATION TABS -->
+    <nav class="nav-tabs" role="tablist" aria-label="Simulator Modules">
+      <button class="nav-tab active" data-tab="sim" role="tab" aria-selected="true">
+        <span class="tab-emoji">🚑</span> Code Stroke Sims
+      </button>
+      <button class="nav-tab" data-tab="tnk" role="tab" aria-selected="false">
+        <span class="tab-emoji">💉</span> TNK Mix &amp; Dose Lab
+      </button>
+      <button class="nav-tab" data-tab="telestroke" role="tab" aria-selected="false">
+        <span class="tab-emoji">📡</span> Telestroke Drill
+      </button>
+      <button class="nav-tab" data-tab="yale" role="tab" aria-selected="false">
+        <span class="tab-emoji">💧</span> Yale Swallow
+      </button>
+      <button class="nav-tab" data-tab="nihss" role="tab" aria-selected="false">
+        <span class="tab-emoji">🧠</span> NIHSS Scorer
+      </button>
+      <button class="nav-tab" data-tab="reference" role="tab" aria-selected="false">
+        <span class="tab-emoji">📋</span> Quick Reference
+      </button>
+    </nav>
+
+    <!-- MAIN CONTENT PANELS -->
+    <main class="main-content">
+      <!-- TAB 1: CODE STROKE SIMULATIONS -->
+      <section id="tab-sim" class="tab-panel active">
+        <div id="sim-hub">
+          <div class="panel-header">
+            <div>
+              <h2>Inpatient Rapid Response Code Stroke Simulations</h2>
+              <p class="muted">Practice real-time clinical decisions across AJH's acute stroke pathways with a live Door-to-Action clock.</p>
+            </div>
+            <div class="role-filter">
+              <label for="roleFilterSelect">Highlight Role:</label>
+              <select id="roleFilterSelect">
+                <option value="ALL">All Team Roles</option>
+                <option value="Hospitalist">Hospitalist</option>
+                <option value="Primary RN">Primary RN</option>
+                <option value="ICU RN">ICU RN</option>
+                <option value="Supervisor">Nursing Supervisor</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="case-grid" id="caseGrid"></div>
+        </div>
+
+        <div id="sim-runner" class="hidden">
+          <div class="sim-top-controls">
+            <button class="btn btn-ghost" id="btnBackToCases">← All Cases</button>
+            <div class="live-clock-bar">
+              <span class="clock-tag">TIME LOST IS BRAIN LOST</span>
+              <span class="clock-time" id="simClockDisplay">00 min</span>
+              <div class="milestone-chips" id="simMilestones"></div>
+            </div>
+          </div>
+
+          <div class="sim-layout">
+            <!-- Left: Patient Chart Card -->
+            <aside class="patient-card" id="simPatientCard"></aside>
+
+            <!-- Right: Interactive Step Area -->
+            <div class="sim-stage" id="simStage"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 2: TNK MIX & DOSE LAB -->
+      <section id="tab-tnk" class="tab-panel">
+        <div class="panel-header">
+          <div>
+            <h2>TNK (Tenecteplase) Mix &amp; Dose Lab</h2>
+            <p class="muted">Master AJH weight-based dosing (0.25 mg/kg, max 25 mg / 5 mL), reconstitution, 5-second bolus administration, and post-TNK triggers.</p>
+          </div>
+          <button class="btn btn-primary" id="btnNewTnkPatient">🎲 New Random Patient</button>
+        </div>
+
+        <div class="two-col">
+          <!-- Dosing Calculator Challenge -->
+          <div class="card">
+            <h3>1. Weight-Based Dosing Challenge</h3>
+            <div class="tnk-patient-box" id="tnkPatientBox"></div>
+
+            <div class="form-row">
+              <div class="field">
+                <label for="tnkMgInput">Ordered Dose (mg)</label>
+                <input type="number" step="0.01" id="tnkMgInput" placeholder="e.g. 20" />
+              </div>
+              <div class="field">
+                <label for="tnkMlInput">Volume to Withdraw (mL at 5 mg/mL)</label>
+                <input type="number" step="0.01" id="tnkMlInput" placeholder="e.g. 4.0" />
+              </div>
+            </div>
+            <div class="btn-row">
+              <button class="btn btn-primary" id="btnCheckTnkDose">Verify Dose &amp; Volume</button>
+              <button class="btn btn-ghost" id="btnShowTnkHint">Show Formula</button>
+            </div>
+            <div id="tnkDoseFeedback" class="feedback-box hidden"></div>
+          </div>
+
+          <!-- Reconstitution & Administration Sequencer -->
+          <div class="card">
+            <h3>2. Reconstitution &amp; Administration Sequence</h3>
+            <p class="muted small">Click the steps in the exact AJH Quick Notes order (watch for trap steps!).</p>
+            <div class="seq-progress" id="tnkSeqProgress">Step 1 of 7</div>
+            <div class="seq-completed" id="tnkSeqCompleted"></div>
+            <div class="seq-choices" id="tnkSeqChoices"></div>
+            <div id="tnkSeqFeedback" class="feedback-box hidden"></div>
+            <button class="btn btn-ghost small-btn" id="btnResetTnkSeq" style="margin-top:12px;">↺ Reset Sequence</button>
+          </div>
+        </div>
+
+        <!-- Post-TNK Safety Check -->
+        <div class="card" style="margin-top:18px;">
+          <h3>3. Pre-TNK &amp; Post-TNK Safety Gate</h3>
+          <div class="three-col" id="tnkSafetyCards"></div>
+        </div>
+      </section>
+
+      <!-- TAB 3: BIDMC TELESTROKE DRILL -->
+      <section id="tab-telestroke" class="tab-panel">
+        <div class="panel-header">
+          <div>
+            <h2>BIDMC Telestroke Activation &amp; Contraindication Drill</h2>
+            <p class="muted">Rapid-fire triage using the exact AJH / BIDMC Telestroke Activation Flowchart, 7 Absolute Contraindications, and Disabling vs Non-Disabling criteria.</p>
+          </div>
+          <div class="drill-stats">
+            <span class="pill" id="tsScorePill">Score: 0 / 0</span>
+            <span class="pill accent" id="tsStreakPill">Streak: 0 🔥</span>
+            <button class="btn btn-ghost" id="btnResetTsDrill">↺ Restart</button>
+          </div>
+        </div>
+
+        <div class="card drill-card" id="tsDrillCard"></div>
+      </section>
+
+      <!-- TAB 4: YALE SWALLOW PROTOCOL -->
+      <section id="tab-yale" class="tab-panel">
+        <div class="panel-header">
+          <div>
+            <h2>Bedside Dysphagia Screening — Yale Swallow Protocol</h2>
+            <p class="muted">Practice AJH's Exclusion Criteria, Step 1 Cognitive/Alertness, Step 2 Oral Mechanism Exam, and Step 3 3 oz (90 mL) Water Test.</p>
+          </div>
+        </div>
+
+        <div class="yale-banner">
+          <div class="yale-step-pill"><strong>Exclusions:</strong> Not awake/alert, existing NPO, HOB ≤30° (no auto SLP) • Active trach / pre-existing dysphagia (+ SLP consult)</div>
+          <div class="yale-step-pill"><strong>Step 1:</strong> Name/Place/Year + Open mouth/Tongue/Smile (Disorientation ≠ Exclusion!)</div>
+          <div class="yale-step-pill"><strong>Step 2:</strong> Seal lips, tongue side-to-side, smile/pucker (Nursing clinical judgment)</div>
+          <div class="yale-step-pill"><strong>Step 3:</strong> Upright 80–90°, 3 oz (90 mL) continuously uninterrupted, observe 1 min</div>
+        </div>
+
+        <div class="case-grid" id="yaleGrid"></div>
+      </section>
+
+      <!-- TAB 5: NIHSS CALCULATOR -->
+      <section id="tab-nihss" class="tab-panel">
+        <div class="panel-header">
+          <div>
+            <h2>Interactive NIH Stroke Scale (AJH Rubric)</h2>
+            <p class="muted">Score all 11 items using the exact AJH Stroke Program scoring sheet. Do NOT delay imaging to complete.</p>
+          </div>
+          <div class="nihss-total-box">
+            <div>
+              <div class="nihss-label">Total NIHSS</div>
+              <div class="nihss-value" id="nihssTotalScore">0</div>
+            </div>
+            <div class="nihss-severity" id="nihssSeverity">No Stroke Symptoms (0)</div>
+            <button class="btn btn-ghost" id="btnResetNihss">↺ Reset</button>
+          </div>
+        </div>
+
+        <div class="nihss-grid" id="nihssGrid"></div>
+      </section>
+
+      <!-- TAB 6: QUICK REFERENCE -->
+      <section id="tab-reference" class="tab-panel">
+        <div class="panel-header">
+          <div>
+            <h2>AJH Stroke Program Quick Reference Pocket Card</h2>
+            <p class="muted">All time targets, phone numbers, contraindications, disabling vs non-disabling symptoms, and 7-role responsibilities.</p>
+          </div>
+          <input type="search" id="refSearchInput" class="search-input" placeholder="Filter reference (e.g. DOAC, 90 min, ICU RN, #444)..." />
+        </div>
+
+        <div id="referenceContainer"></div>
+      </section>
+    </main>
+  </div>
+
+  <script src="js/data-protocols.js"></script>
+  <script src="js/data-scenarios.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>

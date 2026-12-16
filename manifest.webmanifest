@@ -1,0 +1,32 @@
+{
+  "name": "AJH StrokeSim — Anna Jaques Hospital Stroke Protocol Simulator",
+  "short_name": "AJH StrokeSim",
+  "description": "Interactive acute stroke protocol simulator for Anna Jaques Hospital (Beth Israel Lahey Health): Code Stroke, TNK Lab, BIDMC Telestroke, Yale Swallow & NIHSS.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#0b1220",
+  "theme_color": "#0b1220",
+  "categories": ["medical", "education"],
+  "icons": [
+    {
+      "src": "./icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./icons/icon-512-maskable.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}
